@@ -5,6 +5,7 @@
 | 文件 | 內容 |
 |---|---|
 | [architecture.md](architecture.md) | 系統架構、資料流、各服務與連線資訊 |
+| [database.md](database.md) | 資料表、關聯、權限規則與參考 DDL |
 | [roadmap.md](roadmap.md) | 待辦事項與尚未決定的問題 |
 
 ## 撰寫方式

@@ -32,6 +32,9 @@ energy-management/
 ├── emulator/              # 智慧電表模擬器（uv 專案，src 結構）
 └── backend/               # FastAPI（uv 專案，扁平 app/ 結構）
     ├── app/
+    │   ├── config.py      # 設定（DATABASE_URL）
+    │   └── models/        # SQLAlchemy model
+    ├── alembic/           # 資料庫 migration
     └── docs/              # 本文件
 ```
 
