@@ -1,0 +1,18 @@
+[project]
+name = "emulator"
+version = "0.1.0"
+description = "Smart meter emulator that publishes telemetry to MQTT"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "paho-mqtt>=2",
+    "pydantic-settings>=2.16.3",
+    "tzdata>=2026.6",
+]
+
+[project.scripts]
+emulator = "emulator.main:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
