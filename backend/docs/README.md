@@ -1,0 +1,14 @@
+# Backend 規劃文件
+
+記錄 backend 的架構與後續規劃。
+
+| 文件 | 內容 |
+|---|---|
+| [architecture.md](architecture.md) | 系統架構、資料流、各服務與連線資訊 |
+| [roadmap.md](roadmap.md) | 待辦事項與尚未決定的問題 |
+
+## 撰寫方式
+
+- 使用繁體中文；程式碼、指令、技術名稱保留原文。
+- 規劃完成後，把 `roadmap.md` 的項目勾選，並視需要補進 `architecture.md`。
+- 每份文件開頭的「最後更新」日期請一併更新。
