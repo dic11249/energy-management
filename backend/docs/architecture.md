@@ -17,7 +17,7 @@ Mosquitto（em-mqtt, :1883）
 PostgreSQL 17（em-postgres, :5432）
    │  查詢
    ▼
-backend（FastAPI）                       ← 已初始化，尚無功能
+backend（FastAPI）                       ← 資料表與回應格式已完成，尚無業務 API
    │  HTTP API
    ▼
 前端 / 使用者                             ← 尚未規劃
@@ -33,8 +33,10 @@ energy-management/
 └── backend/               # FastAPI（uv 專案，扁平 app/ 結構）
     ├── app/
     │   ├── config.py      # 設定（DATABASE_URL）
+    │   ├── core/          # 統一回應格式、例外與 exception handler
     │   └── models/        # SQLAlchemy model
     ├── alembic/           # 資料庫 migration
+    ├── tests/             # pytest
     └── docs/              # 本文件
 ```
 

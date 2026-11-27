@@ -30,18 +30,20 @@
 ### 3. backend API
 
 - [ ] 資料庫 session 與 FastAPI 相依注入（連線設定 `app/config.py` 已完成）
-- [ ] 健康檢查端點
+- [x] 統一回應格式與 exception handler（見 [api.md](api.md)）
+- [x] 健康檢查端點 `/health`
 - [ ] 登入與權限（admin 可管理；member 唯讀，只能看目前入住中的房間）
 - [ ] 使用者、房間、電表管理（admin）
 - [ ] 遷入遷出辦理（admin）
 - [ ] 電表列表與狀態
 - [ ] 單一電表的即時讀值與歷史資料
 - [ ] 區間用電統計（每小時、每日、每月、每位租客入住期間）
-- [ ] 移除範例路由（`/`、`/items/{item_id}`）
+- [x] 移除範例路由（`/`、`/items/{item_id}`）
+- [ ] Swagger 文件中的錯誤回應改為統一格式（目前 422 仍顯示 FastAPI 預設格式）
 
 ### 4. 其他
 
-- [ ] 測試（emulator、backend）
+- [ ] 測試：emulator；backend 目前只有回應格式與 exception handler 的測試（pytest）
 - [ ] Mosquitto 帳號密碼與 TLS（部署前；目前開發用允許匿名連線）
 - [ ] 前端
 

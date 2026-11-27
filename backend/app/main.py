@@ -1,13 +1,18 @@
 from fastapi import FastAPI
+from pydantic import BaseModel
 
-app = FastAPI()
+from app.core.handlers import register_exception_handlers
+from app.core.response import ApiResponse, ok
+
+app = FastAPI(title="Energy Management API")
+register_exception_handlers(app)
 
 
-@app.get("/")
-def read_root():
-    return {"Hello": "World"}
+class HealthOut(BaseModel):
+    status: str
 
 
-@app.get("/items/{item_id}")
-def read_item(item_id: int, q: str | None = None):
-    return {"item_id": item_id, "q": q}
+@app.get("/health", response_model=ApiResponse[HealthOut])
+def health():
+    """健康檢查。"""
+    return ok(HealthOut(status="ok"))
