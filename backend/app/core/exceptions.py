@@ -15,10 +15,18 @@ class AppException(Exception):
 
     status_code: int = 400
     message: str = "請求有誤"
+    headers: dict[str, str] | None = None  # 額外的回應 header
 
-    def __init__(self, message: str | None = None, *, errors: list[ErrorDetail] | None = None) -> None:
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        errors: list[ErrorDetail] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         self.message = message or self.message
         self.errors = errors
+        self.headers = headers or self.headers
         super().__init__(self.message)
 
 
@@ -32,6 +40,8 @@ class UnauthorizedError(AppException):
 
     status_code = 401
     message = "請先登入"
+    # OAuth2 規定 401 要附上驗證方式
+    headers = {"WWW-Authenticate": "Bearer"}
 
 
 class ForbiddenError(AppException):

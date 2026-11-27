@@ -6,8 +6,10 @@
 
 - [x] Docker Compose：PostgreSQL 17 + Mosquitto 2
 - [x] emulator：10 台住戶電表發送讀值到 MQTT，累積度數存檔接續
-- [x] backend：FastAPI 專案初始化（目前只有範例路由）
-- [x] backend：資料表設計、SQLAlchemy model 與 Alembic migration（SQLAlchemy 2.1 + psycopg 3）
+- [x] backend：FastAPI 專案初始化
+- [x] backend：資料表設計、SQLAlchemy model 與 Alembic migration（SQLAlchemy 2.1 + asyncpg）
+- [x] backend：統一回應格式、exception handler、Swagger 錯誤格式（見 [api.md](api.md)）
+- [x] backend：非同步資料庫連線依賴注入、OAuth2 密碼登入與 JWT（見 [auth.md](auth.md)）
 
 ## 待辦
 
@@ -29,10 +31,14 @@
 
 ### 3. backend API
 
-- [ ] 資料庫 session 與 FastAPI 相依注入（連線設定 `app/config.py` 已完成）
 - [x] 統一回應格式與 exception handler（見 [api.md](api.md)）
 - [x] 健康檢查端點 `/health`
-- [ ] 登入與權限（admin 可管理；member 唯讀，只能看目前入住中的房間）
+- [x] 資料庫 session 與 FastAPI 依賴注入（非同步）
+- [x] 登入（`/auth/token`）、目前使用者（`/auth/me`）、admin 權限檢查
+- [x] 建立使用者指令（`python -m app.cli create-user`）
+- [ ] member 只能查看目前入住中房間的資料
+- [ ] 使用者修改自己的密碼
+- [ ] 是否需要 refresh token（目前 token 60 分鐘後需重新登入）
 - [ ] 使用者、房間、電表管理（admin）
 - [ ] 遷入遷出辦理（admin）
 - [ ] 電表列表與狀態
@@ -43,15 +49,22 @@
 
 ### 4. 其他
 
-- [ ] 測試：emulator；backend 目前只有回應格式與 exception handler 的測試（pytest）
+- [ ] 測試：emulator 尚無測試；backend 已有回應格式、Swagger、登入的測試（pytest）
 - [ ] Mosquitto 帳號密碼與 TLS（部署前；目前開發用允許匿名連線）
+- [ ] 部署前設定隨機的 `JWT_SECRET_KEY`
 - [ ] 前端
+
+## 已決定
+
+| 問題 | 決定 | 原因 |
+|---|---|---|
+| API 使用同步或非同步 | 非同步：`AsyncSession`，路由為 `async def` | 之後預計加入 LLM 分析用電資料，LLM 呼叫耗時長，非同步在等待時不占執行緒。代價是不能延遲載入 relationship、CPU 密集工作需放到執行緒池（見 [auth.md](auth.md)） |
+| 非同步資料庫驅動 | asyncpg（Alembic 也使用） | psycopg 3 的非同步模式不支援 Windows 預設的 ProactorEventLoop；asyncpg 沒有這個限制，且是 FastAPI 最常見的搭配 |
 
 ## 待決定
 
 | 問題 | 選項 | 備註 |
 |---|---|---|
-| 收集服務放在哪裡 | (a) backend 內的背景工作 (b) 獨立的 `collector/` 服務 | (a) 部署簡單；(b) API 重啟不會中斷收集，職責分離 |
+| 收集服務放在哪裡 | (a) backend 的 lifespan 中以 asyncio 背景工作執行（可用 `aiomqtt`） (b) 獨立的 `collector/` 服務 | (a) 部署簡單，但只能開 1 個 worker（或改用 MQTT 共享訂閱）；(b) API 重啟不會中斷收集，職責分離 |
 | 讀值的儲存方式 | (a) 一般 PostgreSQL 資料表 (b) TimescaleDB | 10 台 × 每 5 秒約每天 17 萬筆，一般資料表加索引應足夠；電表數量變多時再評估 |
-| API 使用同步或非同步 session | (a) 同步 `Session` (b) `AsyncSession` | 目前驅動 psycopg 3 兩種都支援，Alembic 使用同步連線 |
 | 讀值保留多久 | 原始資料保留期限與彙總策略 | |

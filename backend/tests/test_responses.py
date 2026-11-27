@@ -6,12 +6,11 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
-from sqlalchemy import create_engine, text
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
-from app.config import settings
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
-from app.core.handlers import register_exception_handlers
+from app.core.handlers import _pg_error_info, register_exception_handlers
 from app.core.response import ApiResponse, ok
 from app.main import app as main_app
 
@@ -24,11 +23,10 @@ class Item(BaseModel):
 
 
 def _integrity_error(sqlstate: str, constraint: str | None, detail: str = "") -> IntegrityError:
-    """模擬 psycopg 拋出的 IntegrityError（只需要 handler 會讀的屬性）。"""
-    orig = SimpleNamespace(
-        sqlstate=sqlstate,
-        diag=SimpleNamespace(constraint_name=constraint, message_detail=detail),
-    )
+    """模擬 asyncpg 經 SQLAlchemy 包裝後的 IntegrityError（只需要 handler 會讀的屬性）：
+    sqlstate 在 orig 上，約束名稱與細節在原始的 asyncpg 例外（orig.__cause__）上。"""
+    asyncpg_error = SimpleNamespace(sqlstate=sqlstate, constraint_name=constraint, detail=detail)
+    orig = SimpleNamespace(sqlstate=sqlstate, __cause__=asyncpg_error)
     return IntegrityError("INSERT ...", {}, orig)
 
 
@@ -164,17 +162,28 @@ def test_unhandled_error_hides_details(client):
     assert "secret" not in res.text
 
 
-def test_real_psycopg_error_has_expected_attributes():
-    """確認真正的 psycopg 例外有 handler 用到的 sqlstate / constraint_name；資料庫沒開時略過。"""
-    engine = create_engine(settings.database_url)
-    try:
-        with engine.connect() as conn:
-            trans = conn.begin()
-            conn.execute(text("INSERT INTO rooms (name, monthly_rent) VALUES ('__test__', 1)"))
-            with pytest.raises(IntegrityError) as info:
-                conn.execute(text("INSERT INTO rooms (name, monthly_rent) VALUES ('__test__', 1)"))
-            trans.rollback()
-    except OperationalError:
-        pytest.skip("PostgreSQL is not running")
-    assert info.value.orig.sqlstate == "23505"
-    assert info.value.orig.diag.constraint_name == "rooms_name_key"
+@pytest.mark.anyio
+async def test_real_asyncpg_errors_are_parsed(db):
+    """用真正的資料庫錯誤確認 _pg_error_info 能取出 SQLSTATE、約束名稱與細節；資料庫沒開時略過。"""
+    room_id = await db.scalar(text("INSERT INTO rooms (name, monthly_rent) VALUES ('__test__', 1) RETURNING id"))
+    user_id = await db.scalar(text(
+        "INSERT INTO users (email, password_hash, name) VALUES ('__test__@x', 'x', 'T') RETURNING id"))
+    await db.execute(text(
+        f"INSERT INTO room_occupancies (room_id, user_id, move_in_at) VALUES ({room_id}, {user_id}, now())"))
+
+    cases = [
+        ("INSERT INTO rooms (name, monthly_rent) VALUES ('__test__', 1)", "23505", "rooms_name_key", ""),
+        ("INSERT INTO meters (serial_no, room_id) VALUES ('__t__', 999999999)",
+         "23503", "meters_room_id_fkey", "is not present"),
+        (f"DELETE FROM users WHERE id = {user_id}",
+         "23503", "room_occupancies_user_id_fkey", "is still referenced"),
+        ("INSERT INTO rooms (name, monthly_rent) VALUES ('__test2__', -1)", "23514", "rooms_monthly_rent_check", ""),
+    ]
+    for sql, sqlstate, constraint, detail_part in cases:
+        savepoint = await db.begin_nested()
+        with pytest.raises(IntegrityError) as info:
+            await db.execute(text(sql))
+        await savepoint.rollback()
+        got_state, got_constraint, got_detail = _pg_error_info(info.value)
+        assert (got_state, got_constraint) == (sqlstate, constraint)
+        assert detail_part in got_detail

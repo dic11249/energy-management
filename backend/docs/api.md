@@ -137,4 +137,6 @@ uv run pytest
 ```
 
 - `tests/test_openapi.py`：確認文件中的 422 與各錯誤都指向 `ErrorResponse`、內建的驗證 schema 已移除，且文件宣告的欄位與實際 422 回應相同。
-- `tests/test_responses.py`：涵蓋成功回應、各種錯誤、驗證錯誤、資料庫約束錯誤與 500。其中一個測試會連到本機 PostgreSQL，確認真實的 psycopg 例外有 handler 需要的屬性；資料庫沒啟動時會自動略過。
+- `tests/test_responses.py`：涵蓋成功回應、各種錯誤、驗證錯誤、資料庫約束錯誤與 500。其中一個測試會連到本機 PostgreSQL，用真實的資料庫錯誤（唯一、外鍵、CHECK）確認 handler 能取出 SQLSTATE、約束名稱與細節；資料庫沒啟動時會自動略過。
+
+`IntegrityError` 的結構依資料庫驅動而不同：使用 asyncpg 時，SQLSTATE 在 `exc.orig.sqlstate`，約束名稱與細節在原始的 asyncpg 例外（`exc.orig.__cause__`）上。讀取邏輯集中在 `handlers.py` 的 `_pg_error_info()`。

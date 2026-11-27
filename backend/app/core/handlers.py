@@ -48,8 +48,8 @@ def _json(status_code: int, message: str, errors: list[ErrorDetail] | None = Non
 
 
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
-    """自訂例外：狀態碼與訊息由例外本身決定。"""
-    return _json(exc.status_code, exc.message, exc.errors)
+    """自訂例外：狀態碼、訊息與 header 由例外本身決定。"""
+    return _json(exc.status_code, exc.message, exc.errors, headers=exc.headers)
 
 
 async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
@@ -76,11 +76,23 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return _json(422, "請求資料格式錯誤", errors)
 
 
+def _pg_error_info(exc: IntegrityError) -> tuple[str | None, str | None, str]:
+    """從 IntegrityError 取出 (SQLSTATE, 約束名稱, 錯誤細節)。
+
+    asyncpg 經 SQLAlchemy 包裝後：sqlstate 在 exc.orig 上，
+    約束名稱與細節在原始的 asyncpg 例外（exc.orig.__cause__）上。
+    """
+    orig = exc.orig
+    source = getattr(orig, "__cause__", None) or orig
+    sqlstate = getattr(orig, "sqlstate", None) or getattr(source, "sqlstate", None)
+    constraint = getattr(source, "constraint_name", None)
+    detail = getattr(source, "detail", None) or ""
+    return sqlstate, constraint, detail
+
+
 async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSONResponse:
     """資料庫約束違反：依 SQLSTATE 與約束名稱轉成 4xx，不把資料庫錯誤原文回給使用者。"""
-    diag = getattr(exc.orig, "diag", None)
-    sqlstate = getattr(exc.orig, "sqlstate", None)
-    constraint = getattr(diag, "constraint_name", None)
+    sqlstate, constraint, detail = _pg_error_info(exc)
     errors = [ErrorDetail(field=constraint, message="違反資料庫約束")] if constraint else None
 
     if sqlstate in (UNIQUE_VIOLATION, EXCLUSION_VIOLATION):
@@ -88,7 +100,6 @@ async def integrity_error_handler(request: Request, exc: IntegrityError) -> JSON
         return _json(409, message, errors)
     if sqlstate == FOREIGN_KEY_VIOLATION:
         # 刪除時被參照（RESTRICT）與新增時參照不存在的資料，都是這個代碼，用錯誤細節區分
-        detail = getattr(diag, "message_detail", "") or ""
         if "is still referenced" in detail:
             return _json(409, "仍有關聯資料，無法刪除", errors)
         return _json(400, "關聯的資料不存在", errors)
