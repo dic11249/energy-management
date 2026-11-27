@@ -57,9 +57,10 @@
 
 | 檔案 | 內容 |
 |---|---|
-| `response.py` | `ApiResponse[T]`、`ErrorDetail`、`ok()` |
+| `response.py` | `ApiResponse[T]`、`ErrorResponse`、`ErrorDetail`、`ok()`、`error_responses()` |
 | `exceptions.py` | 自訂例外 |
 | `handlers.py` | 全域 exception handler，`register_exception_handlers(app)` 在 `app/main.py` 註冊 |
+| `openapi.py` | 調整 Swagger 文件的錯誤格式，`setup_openapi(app)` 在 `app/main.py` 註冊 |
 
 **成功回應**：路由回傳 `ok(...)`，並用 `response_model=ApiResponse[資料型別]` 宣告，Swagger 文件才會顯示正確格式。
 
@@ -106,9 +107,27 @@ def get_room(room_id: int):
 
 約束名稱與訊息的對照在 `handlers.py` 的 `CONSTRAINT_MESSAGES`；新增唯一約束時，記得一併加入。錯誤回應的 `errors[0].field` 是違反的約束名稱，方便除錯。
 
+## Swagger 文件中的錯誤格式
+
+Swagger 文件中的錯誤回應一律顯示 `ErrorResponse`，與實際回應一致：
+
+- **422**：FastAPI 會自動替有請求資料的路由加上 422，格式是它內建的 `HTTPValidationError`。`app/core/openapi.py` 在產生文件後，把所有 422 換成 `ErrorResponse`，並移除內建的 `HTTPValidationError`、`ValidationError`。這部分是自動的。
+- **500**：`app/main.py` 以 `FastAPI(responses=error_responses(500))` 全域宣告，每個路由都會顯示。
+- **其他錯誤（400、401、403、404、409）**：在 router 或路由上用 `error_responses()` 宣告該路由可能回傳的錯誤：
+
+```python
+# 整組路由共用的錯誤
+router = APIRouter(prefix="/rooms", responses=error_responses(401, 403, 409))
+
+# 個別路由另外會回的錯誤
+@router.get("/{room_id}", response_model=ApiResponse[RoomOut], responses=error_responses(404))
+def get_room(room_id: int): ...
+```
+
+`error_responses()` 只影響文件；實際回應的格式一律由 exception handler 決定。沒有宣告的錯誤，執行時一樣會用統一格式回傳，只是不會出現在文件上。
+
 ## 已知限制
 
-- Swagger 文件中，有請求資料的路由仍會顯示 FastAPI 預設的 422 格式（`HTTPValidationError`），與實際回應不同。之後需要時再統一文件中的錯誤格式。
 - 用 `IntegrityError` 擋重複資料是最後一道防線；需要更精確的訊息時（例如指出是哪個房間已有租客），在 service 中先查詢再 raise `ConflictError`。
 
 ## 測試
@@ -117,4 +136,5 @@ def get_room(room_id: int):
 uv run pytest
 ```
 
-`tests/test_responses.py` 涵蓋成功回應、各種錯誤、驗證錯誤、資料庫約束錯誤與 500。其中一個測試會連到本機 PostgreSQL，確認真實的 psycopg 例外有 handler 需要的屬性；資料庫沒啟動時會自動略過。
+- `tests/test_openapi.py`：確認文件中的 422 與各錯誤都指向 `ErrorResponse`、內建的驗證 schema 已移除，且文件宣告的欄位與實際 422 回應相同。
+- `tests/test_responses.py`：涵蓋成功回應、各種錯誤、驗證錯誤、資料庫約束錯誤與 500。其中一個測試會連到本機 PostgreSQL，確認真實的 psycopg 例外有 handler 需要的屬性；資料庫沒啟動時會自動略過。
