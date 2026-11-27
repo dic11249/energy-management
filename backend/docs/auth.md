@@ -104,13 +104,26 @@ username=alice@example.com&password=********
 from app.api.deps import AdminUser, CurrentUser
 
 @router.get("/my-room")
-async def my_room(db: DbSession, user: CurrentUser): ...
+async def my_room(rooms: RoomServiceDep, user: CurrentUser): ...
 
 @router.post("/rooms")
-async def create_room(db: DbSession, admin: AdminUser, body: RoomIn): ...
+async def create_room(rooms: RoomServiceDep, admin: AdminUser, body: RoomIn): ...
 ```
 
-member 只能查看目前入住中房間的規則（見 [database.md](database.md#權限)），之後在各個查詢中依 `user.id` 篩選。
+member 只能查看目前入住中房間的規則（見 [database.md](database.md#權限)），之後在各個 service 中依 `user.id` 篩選。
+
+### 程式位置
+
+登入採用 repository 模式分層（見 [architecture.md](architecture.md#程式分層repository-模式)）：
+
+| 位置 | 內容 |
+|---|---|
+| `app/repositories/user.py` | `UserRepository`：`get`、`get_by_email`（不分大小寫）、`email_exists`、`add` |
+| `app/services/auth.py` | `AuthService`：`authenticate()` 驗證 email 與密碼、`get_user_by_token()` 解析 token |
+| `app/services/user.py` | `UserService`：`create_user()`，檢查密碼長度、角色、email 是否重複，並 commit |
+| `app/api/deps.py` | 組裝 repository／service，提供 `CurrentUser`、`AdminUser` |
+| `app/api/routes/auth.py` | `/auth/token`、`/auth/me` |
+| `app/core/security.py` | 密碼雜湊、JWT 產生與驗證 |
 
 ## 建立使用者
 
@@ -120,7 +133,7 @@ member 只能查看目前入住中房間的規則（見 [database.md](database.m
 uv run python -m app.cli create-user --email admin@example.com --name 管理者 --role admin
 ```
 
-密碼會以不顯示的方式輸入兩次（至少 8 個字元），不會留在指令紀錄中。`--role` 可為 `admin` 或 `member`（預設），另可加 `--phone`。
+密碼會以不顯示的方式輸入兩次（至少 8 個字元），不會留在指令紀錄中。`--role` 可為 `admin` 或 `member`（預設），另可加 `--phone`。指令使用與 API 相同的 `UserService`，驗證規則只寫在一個地方。
 
 ## 在 Swagger 中測試
 
@@ -137,4 +150,5 @@ uv run python -m app.cli create-user --email admin@example.com --name 管理者 
 - `db`：每個測試建立獨立的 engine（asyncpg 連線綁定建立它的 event loop，不能跨測試共用連線池），整個測試包在交易中，結束時回滾；資料庫沒啟動時自動略過。
 - `client`：以測試 session 覆寫 `get_db` 的 `AsyncClient`。
 
-`tests/test_auth.py` 涵蓋登入成功與失敗、email 大小寫、停用帳號、各種無效 token（格式錯誤、過期、竄改、使用者不存在）、admin 權限與建立使用者。
+- `tests/test_auth.py`：整合測試（連資料庫），涵蓋登入成功與失敗、email 大小寫、停用帳號、各種無效 token（格式錯誤、過期、竄改、使用者不存在）、admin 權限與建立使用者。測試連的是本機開發資料庫，裡面可能已有真實帳號，所以測試用的 email 都加上隨機字串，避免撞到既有資料。
+- `tests/test_services.py`：`AuthService` 的單元測試，用記憶體中的假 repository 取代資料庫，不需要 PostgreSQL。

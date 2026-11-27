@@ -35,7 +35,9 @@ energy-management/
     │   ├── config.py      # 設定（資料庫、JWT）
     │   ├── db.py          # 非同步 engine、session、get_db 依賴注入
     │   ├── cli.py         # 管理指令（建立使用者）
-    │   ├── api/           # 路由（routes/）與共用依賴（deps.py：登入使用者、admin 檢查）
+    │   ├── api/           # 路由（routes/）與依賴注入（deps.py：組裝 repository／service、登入使用者、admin 檢查）
+    │   ├── services/      # 業務規則與交易邊界（commit）
+    │   ├── repositories/  # 資料存取（查詢、新增），不含業務規則
     │   ├── core/          # 統一回應格式、例外、exception handler、密碼雜湊與 JWT
     │   ├── models/        # SQLAlchemy model
     │   └── schemas/       # API 請求／回應的 Pydantic 模型
@@ -43,6 +45,44 @@ energy-management/
     ├── tests/             # pytest
     └── docs/              # 本文件
 ```
+
+## 程式分層（Repository 模式）
+
+```
+路由（api/routes）／CLI   只處理 HTTP 或指令的輸入輸出
+        ↓
+service（services/）      業務規則：驗證、權限以外的規則檢查、決定何時 commit
+        ↓
+repository（repositories/）資料存取：查詢、新增；不含業務規則
+        ↓
+SQLAlchemy model（models/）
+```
+
+| 層 | 可以做 | 不可以做 |
+|---|---|---|
+| 路由 | 解析請求、呼叫 service、把結果包成 `ok(...)`；用 `CurrentUser`／`AdminUser` 檢查登入與角色 | 直接寫查詢、寫業務規則 |
+| service | 業務規則、丟出 `NotFoundError`／`ConflictError` 等例外、`await db.commit()` | 直接寫 SQL 查詢（交給 repository）、處理 HTTP |
+| repository | `select`／`add`／`flush`、用 `selectinload` 預先載入 relationship | `commit`、丟業務例外（找不到就回傳 `None`） |
+
+依賴注入在 `app/api/deps.py` 組裝：`DbSession → UserRepository → AuthService／UserService`，路由只要宣告需要的 service：
+
+```python
+@router.post("/token")
+async def login(auth: AuthServiceDep, form: ...):
+    user = await auth.authenticate(form.username, form.password)
+```
+
+**repository 不 commit** 的原因：一個操作常會寫好幾張表（例如遷入要檢查房間、新增入住紀錄），由 service 在最後統一 commit，才能確保全部成功或全部失敗。
+
+**新增功能的步驟**（以房間為例）：
+
+1. `repositories/room.py`：`RoomRepository(BaseRepository[Room])`，加上需要的查詢方法，例如 `get_with_meter()`
+2. `services/room.py`：`RoomService`，放業務規則
+3. `api/deps.py`：加上 `get_room_repo`、`get_room_service` 與 `RoomServiceDep`
+4. `api/routes/rooms.py`：路由呼叫 service，並在 `main.py` 掛上 router
+5. 測試：service 可用假的 repository 做單元測試（見 `tests/test_services.py`）；整合測試用 `tests/conftest.py` 的 `client`
+
+`BaseRepository` 只提供 `get`、`add` 兩個共用方法；其他查詢請寫成有業務意義的方法名稱（例如 `get_by_email`），不要做過度通用的查詢介面。
 
 ## 基礎服務
 

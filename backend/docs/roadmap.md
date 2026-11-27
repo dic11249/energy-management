@@ -10,6 +10,7 @@
 - [x] backend：資料表設計、SQLAlchemy model 與 Alembic migration（SQLAlchemy 2.1 + asyncpg）
 - [x] backend：統一回應格式、exception handler、Swagger 錯誤格式（見 [api.md](api.md)）
 - [x] backend：非同步資料庫連線依賴注入、OAuth2 密碼登入與 JWT（見 [auth.md](auth.md)）
+- [x] backend：Repository 模式分層（路由 → service → repository，見 [architecture.md](architecture.md#程式分層repository-模式)）
 
 ## 待辦
 
@@ -59,6 +60,7 @@
 | 問題 | 決定 | 原因 |
 |---|---|---|
 | API 使用同步或非同步 | 非同步：`AsyncSession`，路由為 `async def` | 之後預計加入 LLM 分析用電資料，LLM 呼叫耗時長，非同步在等待時不占執行緒。代價是不能延遲載入 relationship、CPU 密集工作需放到執行緒池（見 [auth.md](auth.md)） |
+| 程式分層 | Repository 模式：路由 → service → repository | 業務規則集中在 service，之後的遷入遷出、用電統計、LLM 分析不會散落在路由；service 可用假的 repository 單元測試。repository 不 commit，交易由 service 決定 |
 | 非同步資料庫驅動 | asyncpg（Alembic 也使用） | psycopg 3 的非同步模式不支援 Windows 預設的 ProactorEventLoop；asyncpg 沒有這個限制，且是 FastAPI 最常見的搭配 |
 
 ## 待決定

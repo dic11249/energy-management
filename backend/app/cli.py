@@ -12,32 +12,11 @@ import asyncio
 import getpass
 import sys
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.security import hash_password
+from app.core.exceptions import AppException
 from app.db import SessionLocal, engine
-from app.models import User
 from app.models.user import ROLES
-
-MIN_PASSWORD_LENGTH = 8
-
-
-async def create_user(db: AsyncSession, *, email: str, name: str, password: str,
-                      role: str = "member", phone: str | None = None) -> User:
-    """建立使用者；email 重複（不分大小寫）或密碼太短時丟出 ValueError。"""
-    email = email.strip()
-    if len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"密碼至少需要 {MIN_PASSWORD_LENGTH} 個字元")
-    existing = await db.scalar(select(User.id).where(func.lower(User.email) == email.lower()))
-    if existing is not None:
-        raise ValueError(f"Email 已被使用：{email}")
-
-    user = User(email=email, name=name, phone=phone, role=role,
-                password_hash=await hash_password(password))
-    db.add(user)
-    await db.commit()
-    return user
+from app.repositories import UserRepository
+from app.services import UserService
 
 
 def _prompt_password() -> str:
@@ -50,8 +29,10 @@ def _prompt_password() -> str:
 async def _create_user_command(args: argparse.Namespace, password: str) -> None:
     try:
         async with SessionLocal() as db:
-            user = await create_user(db, email=args.email, name=args.name, password=password,
-                                     role=args.role, phone=args.phone)
+            # 與 API 使用相同的 service，驗證規則只寫在一個地方
+            service = UserService(db, UserRepository(db))
+            user = await service.create_user(email=args.email, name=args.name, password=password,
+                                             role=args.role, phone=args.phone)
     finally:
         await engine.dispose()
     print(f"已建立使用者 #{user.id} {user.email}（{user.role}）")
@@ -73,8 +54,8 @@ def main(argv: list[str] | None = None) -> None:
         password = _prompt_password()
         try:
             asyncio.run(_create_user_command(args, password))
-        except ValueError as e:
-            sys.exit(str(e))
+        except AppException as e:
+            sys.exit(e.message)
 
 
 if __name__ == "__main__":

@@ -1,33 +1,55 @@
-"""路由共用的依賴注入：取得目前登入的使用者、檢查角色。"""
+"""路由共用的依賴注入。
+
+組裝順序：session → repository → service，例如
+DbSession → UserRepository → AuthService。路由只需要宣告要用的 service。
+"""
 
 from typing import Annotated
 
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 
-from app.core.exceptions import ForbiddenError, UnauthorizedError
-from app.core.security import decode_access_token
+from app.core.exceptions import ForbiddenError
 from app.db import DbSession
 from app.models import User
+from app.repositories import UserRepository
+from app.services import AuthService, UserService
+
+# ---------- repository ----------
+
+
+def get_user_repo(db: DbSession) -> UserRepository:
+    return UserRepository(db)
+
+
+UserRepo = Annotated[UserRepository, Depends(get_user_repo)]
+
+# ---------- service ----------
+
+
+def get_auth_service(users: UserRepo) -> AuthService:
+    return AuthService(users)
+
+
+def get_user_service(db: DbSession, users: UserRepo) -> UserService:
+    return UserService(db, users)
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+
+# ---------- 登入使用者與權限 ----------
 
 # tokenUrl 是 Swagger「Authorize」按鈕用來登入的路徑。
-# auto_error=False：沒帶 token 時不讓 FastAPI 自己丟錯，改由下面丟出統一格式的 401
+# auto_error=False：沒帶 token 時不讓 FastAPI 自己丟錯，改由 AuthService 丟出統一格式的 401
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token", auto_error=False)
 
 
 async def get_current_user(
-    db: DbSession, token: Annotated[str | None, Depends(oauth2_scheme)]
+    auth: AuthServiceDep, token: Annotated[str | None, Depends(oauth2_scheme)]
 ) -> User:
     """從 Authorization: Bearer <token> 取得目前登入的使用者。"""
-    if token is None:
-        raise UnauthorizedError("請先登入")
-    user_id = decode_access_token(token)
-    user = await db.get(User, user_id) if user_id is not None else None
-    if user is None:
-        raise UnauthorizedError("登入資訊無效或已過期，請重新登入")
-    if not user.is_active:
-        raise ForbiddenError("帳號已停用")
-    return user
+    return await auth.get_user_by_token(token)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
