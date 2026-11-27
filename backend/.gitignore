@@ -1,0 +1,13 @@
+# Python 產生的檔案
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# 虛擬環境
+.venv
+
+# 本機設定
+.env
