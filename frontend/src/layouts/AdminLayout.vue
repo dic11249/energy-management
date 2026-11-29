@@ -2,7 +2,7 @@
 import { computed, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ArrowDown, Expand, Fold, House, HomeFilled, Lightning, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowDown, Expand, Fold, House, HomeFilled, Lightning, SwitchButton, User } from '@element-plus/icons-vue'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -18,6 +18,7 @@ interface MenuItem {
 const MENU: MenuItem[] = [
   { path: '/', title: '首頁', icon: HomeFilled },
   { path: '/rooms', title: '房間管理', icon: House, adminOnly: true },
+  { path: '/users', title: '使用者管理', icon: User, adminOnly: true },
 ]
 
 const auth = useAuthStore()
@@ -28,7 +29,7 @@ const menu = computed(() => MENU.filter((m) => !m.adminOnly || auth.user?.role =
 
 // 窄螢幕預設收合側邊欄
 const collapsed = ref(window.innerWidth < 768)
-const roleLabel = computed(() => (auth.user?.role === 'admin' ? '管理者' : '一般使用者'))
+const roleLabel = computed(() => (auth.user?.role === 'admin' ? '管理者' : '租客'))
 
 async function onLogout() {
   try {

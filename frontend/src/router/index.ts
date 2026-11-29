@@ -38,6 +38,12 @@ const router = createRouter({
           component: () => import('@/views/RoomsView.vue'),
           meta: { title: '房間管理', adminOnly: true },
         },
+        {
+          path: 'users',
+          name: 'users',
+          component: () => import('@/views/UsersView.vue'),
+          meta: { title: '使用者管理', adminOnly: true },
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },
