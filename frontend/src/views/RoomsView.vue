@@ -5,7 +5,8 @@ import { Delete, Edit, Plus, Refresh, Search } from '@element-plus/icons-vue'
 
 import { errorMessage } from '@/api/http'
 import * as roomsApi from '@/api/rooms'
-import type { Room, RoomMeter } from '@/api/rooms'
+import type { Room } from '@/api/rooms'
+import { METER_STATUS, type MeterStatus } from '@/api/meters'
 
 const rooms = ref<Room[]>([])
 const loading = ref(false)
@@ -29,12 +30,6 @@ onMounted(load)
 const currency = new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 })
 const dateFmt = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium' })
 const dateTimeFmt = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'short', timeStyle: 'short' })
-
-const METER_STATUS: Record<RoomMeter['status'], { label: string; type: 'success' | 'danger' | 'info' }> = {
-  online: { label: '在線', type: 'success' },
-  offline: { label: '離線', type: 'danger' },
-  unknown: { label: '未知', type: 'info' },
-}
 
 const occupiedCount = computed(() => rooms.value.filter((r) => r.current_tenant).length)
 
@@ -160,8 +155,8 @@ async function onDelete(room: Room) {
         <template #default="{ row }">
           <template v-if="row.meter">
             <span class="meter">{{ row.meter.serial_no }}</span>
-            <el-tag :type="METER_STATUS[row.meter.status as RoomMeter['status']].type" size="small">
-              {{ METER_STATUS[row.meter.status as RoomMeter['status']].label }}
+            <el-tag :type="METER_STATUS[row.meter.status as MeterStatus].type" size="small">
+              {{ METER_STATUS[row.meter.status as MeterStatus].label }}
             </el-tag>
           </template>
           <span v-else class="sub">未安裝</span>

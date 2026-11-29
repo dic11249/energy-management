@@ -1,9 +1,10 @@
 import { http, type ApiResponse } from './http'
+import type { MeterStatus } from './meters'
 
 export interface RoomMeter {
   id: number
   serial_no: string
-  status: 'online' | 'offline' | 'unknown'
+  status: MeterStatus
 }
 
 export interface RoomTenant {

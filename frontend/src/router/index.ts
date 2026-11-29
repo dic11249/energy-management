@@ -44,6 +44,12 @@ const router = createRouter({
           component: () => import('@/views/UsersView.vue'),
           meta: { title: '使用者管理', adminOnly: true },
         },
+        {
+          path: 'meters',
+          name: 'meters',
+          component: () => import('@/views/MetersView.vue'),
+          meta: { title: '電表管理', adminOnly: true },
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

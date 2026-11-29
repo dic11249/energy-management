@@ -2,7 +2,7 @@
 import { computed, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ArrowDown, Expand, Fold, House, HomeFilled, Lightning, SwitchButton, User } from '@element-plus/icons-vue'
+import { ArrowDown, Cpu, Expand, Fold, House, HomeFilled, Lightning, SwitchButton, User } from '@element-plus/icons-vue'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -18,6 +18,7 @@ interface MenuItem {
 const MENU: MenuItem[] = [
   { path: '/', title: '首頁', icon: HomeFilled },
   { path: '/rooms', title: '房間管理', icon: House, adminOnly: true },
+  { path: '/meters', title: '電表管理', icon: Cpu, adminOnly: true },
   { path: '/users', title: '使用者管理', icon: User, adminOnly: true },
 ]
 
