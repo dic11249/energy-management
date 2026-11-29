@@ -14,6 +14,7 @@
 - [x] frontend：Vue 3 + Element Plus 後臺，登入頁、首頁
 - [x] 房間管理（admin）：`/rooms` CRUD API 與前端頁面
 - [x] 使用者管理（admin）：`/users` API 與前端頁面
+- [x] 電表管理（admin）：`/meters` API 與前端頁面，含分配到房間
 
 ## 待辦
 
@@ -45,11 +46,11 @@
 - [ ] 是否需要 refresh token（目前 token 60 分鐘後需重新登入）
 - [x] 房間管理（admin）：`GET/POST /rooms`、`GET/PATCH/DELETE /rooms/{id}`；列表含電表與目前租客，可搜尋名稱與說明；有入住紀錄的房間不可刪除
 - [x] 使用者管理（admin）：`GET/POST /users`、`GET/PATCH/DELETE /users/{id}`、`PUT /users/{id}/password`；可依關鍵字、角色、啟用狀態篩選，列表含目前入住房間；不能停用、降級或刪除自己；有入住紀錄的使用者不可刪除，改為停用
-- [ ] 電表管理（admin）
+- [x] 電表管理（admin）：`GET/POST /meters`、`GET/PATCH/DELETE /meters/{id}`；可依關鍵字（序號、名稱、房間）、狀態、是否分配篩選；新增或修改時分配房間（`room_id` 傳 null 為未分配），房間已有電表 409；序號只允許英數字、`-`、`_`（會用在 MQTT topic）；已有讀值的電表不可刪除；`status`、`last_seen_at` 由收集服務更新，API 不可修改
 - [ ] 重設密碼後讓舊 token 失效（目前已發出的 token 到期前仍有效；停用帳號則立即失效）
 - [ ] 房間列表分頁（目前房間數少，一次回傳全部）
 - [ ] 遷入遷出辦理（admin）
-- [ ] 電表列表與狀態
+- [x] 電表列表與狀態（狀態待收集服務上線後更新）
 - [ ] 單一電表的即時讀值與歷史資料
 - [ ] 區間用電統計（每小時、每日、每月、每位租客入住期間）
 - [x] 移除範例路由（`/`、`/items/{item_id}`）
@@ -60,7 +61,7 @@
 - [ ] 測試：emulator 尚無測試；backend 已有回應格式、Swagger、登入的測試（pytest）
 - [ ] Mosquitto 帳號密碼與 TLS（部署前；目前開發用允許匿名連線）
 - [ ] 部署前設定隨機的 `JWT_SECRET_KEY`
-- [x] 前端：登入、首頁、房間管理、使用者管理（`frontend/`）
+- [x] 前端：登入、首頁、房間管理、使用者管理、電表管理（`frontend/`）
 - [ ] 前端：首頁統計卡片接上 API
 
 ## 已決定

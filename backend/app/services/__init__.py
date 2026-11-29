@@ -6,7 +6,8 @@
 """
 
 from app.services.auth import AuthService
+from app.services.meter import MeterService
 from app.services.room import RoomService
 from app.services.user import UserService
 
-__all__ = ["AuthService", "RoomService", "UserService"]
+__all__ = ["AuthService", "MeterService", "RoomService", "UserService"]
