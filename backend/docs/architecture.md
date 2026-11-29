@@ -17,7 +17,7 @@ Mosquitto（em-mqtt, :1883）
 PostgreSQL 17（em-postgres, :5432）
    │  查詢
    ▼
-backend（FastAPI，非同步）                ← 登入、房間、使用者、電表管理
+backend（FastAPI，非同步）                ← 登入、房間、使用者、電表管理、遷入遷出
    │  HTTP API
    ▼
 frontend（Vue 3 + Element Plus）          ← 登入、首頁、房間、使用者、電表管理；開發時 /api 由 Vite 代理到 :8000

@@ -15,6 +15,7 @@
 - [x] 房間管理（admin）：`/rooms` CRUD API 與前端頁面
 - [x] 使用者管理（admin）：`/users` API 與前端頁面
 - [x] 電表管理（admin）：`/meters` API 與前端頁面，含分配到房間
+- [x] 遷入遷出 API（admin）：`/occupancies`
 
 ## 待辦
 
@@ -49,7 +50,9 @@
 - [x] 電表管理（admin）：`GET/POST /meters`、`GET/PATCH/DELETE /meters/{id}`；可依關鍵字（序號、名稱、房間）、狀態、是否分配篩選；新增或修改時分配房間（`room_id` 傳 null 為未分配），房間已有電表 409；序號只允許英數字、`-`、`_`（會用在 MQTT topic）；已有讀值的電表不可刪除；`status`、`last_seen_at` 由收集服務更新，API 不可修改
 - [ ] 重設密碼後讓舊 token 失效（目前已發出的 token 到期前仍有效；停用帳號則立即失效）
 - [ ] 房間列表分頁（目前房間數少，一次回傳全部）
-- [ ] 遷入遷出辦理（admin）
+- [x] 遷入遷出辦理（admin）：`GET /occupancies`（依房間、租客、是否入住中篩選）、`GET /occupancies/{id}`、`POST /occupancies`（遷入；帶 `move_out_at` 為補登歷史紀錄）、`POST /occupancies/{id}/move-out`（可同時停用帳號）。只有啟用中的 member 可遷入；房間同時一位租客、租客同時一間房間；期間不可重疊；時間不可晚於現在
+- [ ] 遷入遷出前端頁面
+- [ ] 修正或刪除登錯的遷入遷出紀錄（目前只能新增與遷出）
 - [x] 電表列表與狀態（狀態待收集服務上線後更新）
 - [ ] 單一電表的即時讀值與歷史資料
 - [ ] 區間用電統計（每小時、每日、每月、每位租客入住期間）
