@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { Delete, Edit, Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { Delete, Edit, Plus, Refresh, Search, Tickets } from '@element-plus/icons-vue'
 
 import { errorMessage } from '@/api/http'
 import * as roomsApi from '@/api/rooms'
@@ -168,8 +168,11 @@ async function onDelete(room: Room) {
       <el-table-column label="最後更新" min-width="150">
         <template #default="{ row }">{{ dateTimeFmt.format(new Date(row.updated_at)) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column label="操作" width="230" fixed="right">
         <template #default="{ row }">
+          <el-button link type="primary" :icon="Tickets" @click="$router.push({ name: 'occupancies', query: { room_id: row.id } })">
+            入住紀錄
+          </el-button>
           <el-button link type="primary" :icon="Edit" @click="openEdit(row)">編輯</el-button>
           <el-button link type="danger" :icon="Delete" @click="onDelete(row)">刪除</el-button>
         </template>
