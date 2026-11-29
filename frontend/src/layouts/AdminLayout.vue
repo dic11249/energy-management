@@ -2,7 +2,7 @@
 import { computed, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { ArrowDown, Expand, Fold, HomeFilled, Lightning, SwitchButton } from '@element-plus/icons-vue'
+import { ArrowDown, Expand, Fold, House, HomeFilled, Lightning, SwitchButton } from '@element-plus/icons-vue'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -10,14 +10,21 @@ interface MenuItem {
   path: string
   title: string
   icon: Component
+  /** 只有 admin 看得到；對應路由的 meta.adminOnly */
+  adminOnly?: boolean
 }
 
 // 側邊選單；之後新增頁面時加在這裡
-const menu: MenuItem[] = [{ path: '/', title: '首頁', icon: HomeFilled }]
+const MENU: MenuItem[] = [
+  { path: '/', title: '首頁', icon: HomeFilled },
+  { path: '/rooms', title: '房間管理', icon: House, adminOnly: true },
+]
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+
+const menu = computed(() => MENU.filter((m) => !m.adminOnly || auth.user?.role === 'admin'))
 
 // 窄螢幕預設收合側邊欄
 const collapsed = ref(window.innerWidth < 768)

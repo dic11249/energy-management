@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import { useAuthStore } from '@/stores/auth'
 
@@ -7,6 +8,8 @@ declare module 'vue-router' {
     title?: string
     /** 不需登入即可進入 */
     public?: boolean
+    /** 只有 admin 可進入 */
+    adminOnly?: boolean
   }
 }
 
@@ -28,6 +31,12 @@ const router = createRouter({
           name: 'home',
           component: () => import('@/views/HomeView.vue'),
           meta: { title: '首頁' },
+        },
+        {
+          path: 'rooms',
+          name: 'rooms',
+          component: () => import('@/views/RoomsView.vue'),
+          meta: { title: '房間管理', adminOnly: true },
         },
       ],
     },
@@ -56,6 +65,11 @@ router.beforeEach(async (to) => {
       auth.logout()
       return { name: 'login', query: { redirect: to.fullPath } }
     }
+  }
+
+  if (to.meta.adminOnly && auth.user?.role !== 'admin') {
+    ElMessage.warning('需要管理者權限')
+    return { name: 'home' }
   }
   return true
 })
