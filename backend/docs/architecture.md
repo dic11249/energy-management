@@ -1,6 +1,6 @@
 # 系統架構
 
-最後更新：2026-11-27
+最後更新：2026-11-29
 
 ## 資料流
 
@@ -17,10 +17,10 @@ Mosquitto（em-mqtt, :1883）
 PostgreSQL 17（em-postgres, :5432）
    │  查詢
    ▼
-backend（FastAPI，非同步）                ← 登入已完成，尚無業務 API
+backend（FastAPI，非同步）                ← 登入、房間管理
    │  HTTP API
    ▼
-前端 / 使用者                             ← 尚未規劃
+frontend（Vue 3 + Element Plus）          ← 登入、首頁、房間管理；開發時 /api 由 Vite 代理到 :8000
 ```
 
 ## Monorepo 結構
@@ -30,6 +30,7 @@ energy-management/
 ├── docker-compose.yml     # PostgreSQL + Mosquitto
 ├── mosquitto/config/      # broker 設定
 ├── emulator/              # 智慧電表模擬器（uv 專案，src 結構）
+├── frontend/              # 後臺前端（Vue 3 + Element Plus + Pinia，Vite）
 └── backend/               # FastAPI（uv 專案，扁平 app/ 結構）
     ├── app/
     │   ├── config.py      # 設定（資料庫、JWT）

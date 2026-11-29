@@ -7,6 +7,7 @@
 - 需要 relationship 時，在 repository 方法中用 selectinload 預先載入（非同步不能延遲載入）
 """
 
+from app.repositories.room import RoomRepository
 from app.repositories.user import UserRepository
 
-__all__ = ["UserRepository"]
+__all__ = ["RoomRepository", "UserRepository"]

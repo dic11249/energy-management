@@ -1,6 +1,6 @@
 # 後續規劃
 
-最後更新：2026-11-27
+最後更新：2026-11-29
 
 ## 已完成
 
@@ -11,6 +11,8 @@
 - [x] backend：統一回應格式、exception handler、Swagger 錯誤格式（見 [api.md](api.md)）
 - [x] backend：非同步資料庫連線依賴注入、OAuth2 密碼登入與 JWT（見 [auth.md](auth.md)）
 - [x] backend：Repository 模式分層（路由 → service → repository，見 [architecture.md](architecture.md#程式分層repository-模式)）
+- [x] frontend：Vue 3 + Element Plus 後臺，登入頁、首頁
+- [x] 房間管理（admin）：`/rooms` CRUD API 與前端頁面
 
 ## 待辦
 
@@ -40,7 +42,9 @@
 - [ ] member 只能查看目前入住中房間的資料
 - [ ] 使用者修改自己的密碼
 - [ ] 是否需要 refresh token（目前 token 60 分鐘後需重新登入）
-- [ ] 使用者、房間、電表管理（admin）
+- [x] 房間管理（admin）：`GET/POST /rooms`、`GET/PATCH/DELETE /rooms/{id}`；列表含電表與目前租客，可搜尋名稱與說明；有入住紀錄的房間不可刪除
+- [ ] 使用者、電表管理（admin）
+- [ ] 房間列表分頁（目前房間數少，一次回傳全部）
 - [ ] 遷入遷出辦理（admin）
 - [ ] 電表列表與狀態
 - [ ] 單一電表的即時讀值與歷史資料
@@ -53,7 +57,8 @@
 - [ ] 測試：emulator 尚無測試；backend 已有回應格式、Swagger、登入的測試（pytest）
 - [ ] Mosquitto 帳號密碼與 TLS（部署前；目前開發用允許匿名連線）
 - [ ] 部署前設定隨機的 `JWT_SECRET_KEY`
-- [ ] 前端
+- [x] 前端：登入、首頁、房間管理（`frontend/`）
+- [ ] 前端：首頁統計卡片接上 API
 
 ## 已決定
 

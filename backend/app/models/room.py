@@ -23,6 +23,11 @@ class Room(IdMixin, TimestampMixin, Base):
     description: Mapped[str | None]
 
     occupancies: Mapped[list[RoomOccupancy]] = relationship(back_populates="room")
+    # 目前入住中的紀錄（move_out_at IS NULL，EXCLUDE 約束保證最多一筆）；唯讀，只用來查詢
+    current_occupancy: Mapped[RoomOccupancy | None] = relationship(
+        primaryjoin="and_(Room.id == RoomOccupancy.room_id, RoomOccupancy.move_out_at.is_(None))",
+        viewonly=True,
+    )
     # 一間房間只有一個電表（meters.room_id 為 UNIQUE）
     meter: Mapped[Meter | None] = relationship(back_populates="room")
 

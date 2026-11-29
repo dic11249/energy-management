@@ -12,8 +12,8 @@ from fastapi.security import OAuth2PasswordBearer
 from app.core.exceptions import ForbiddenError
 from app.db import DbSession
 from app.models import User
-from app.repositories import UserRepository
-from app.services import AuthService, UserService
+from app.repositories import RoomRepository, UserRepository
+from app.services import AuthService, RoomService, UserService
 
 # ---------- repository ----------
 
@@ -23,6 +23,13 @@ def get_user_repo(db: DbSession) -> UserRepository:
 
 
 UserRepo = Annotated[UserRepository, Depends(get_user_repo)]
+
+
+def get_room_repo(db: DbSession) -> RoomRepository:
+    return RoomRepository(db)
+
+
+RoomRepo = Annotated[RoomRepository, Depends(get_room_repo)]
 
 # ---------- service ----------
 
@@ -35,8 +42,13 @@ def get_user_service(db: DbSession, users: UserRepo) -> UserService:
     return UserService(db, users)
 
 
+def get_room_service(db: DbSession, rooms: RoomRepo) -> RoomService:
+    return RoomService(db, rooms)
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+RoomServiceDep = Annotated[RoomService, Depends(get_room_service)]
 
 # ---------- 登入使用者與權限 ----------
 
