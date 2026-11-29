@@ -30,3 +30,10 @@ class User(IdMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))
 
     occupancies: Mapped[list[RoomOccupancy]] = relationship(back_populates="user")
+    # 目前入住中的紀錄（move_out_at IS NULL）；唯讀，只用來查詢。
+    # 資料庫只限制同一房間不重疊，同一使用者理論上可同時入住多間，這裡取第一筆
+    current_occupancy: Mapped[RoomOccupancy | None] = relationship(
+        primaryjoin="and_(User.id == RoomOccupancy.user_id, RoomOccupancy.move_out_at.is_(None))",
+        viewonly=True,
+        uselist=False,
+    )

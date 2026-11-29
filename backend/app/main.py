@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from app.api.routes import auth, rooms
+from app.api.routes import auth, rooms, users
 from app.core.handlers import register_exception_handlers
 from app.core.openapi import setup_openapi
 from app.core.response import ApiResponse, error_responses, ok
@@ -26,6 +26,7 @@ setup_openapi(app)
 
 app.include_router(auth.router)
 app.include_router(rooms.router)
+app.include_router(users.router)
 
 
 class HealthOut(BaseModel):
