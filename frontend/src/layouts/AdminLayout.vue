@@ -5,6 +5,7 @@ import { ElMessageBox } from 'element-plus'
 import {
   ArrowDown,
   Cpu,
+  DataAnalysis,
   Expand,
   Fold,
   House,
@@ -31,6 +32,7 @@ const MENU: MenuItem[] = [
   { path: '/rooms', title: '房間管理', icon: House, adminOnly: true },
   { path: '/occupancies', title: '遷入遷出', icon: Switch, adminOnly: true },
   { path: '/meters', title: '電表管理', icon: Cpu, adminOnly: true },
+  { path: '/usage', title: '用電統計', icon: DataAnalysis, adminOnly: true },
   { path: '/users', title: '使用者管理', icon: User, adminOnly: true },
 ]
 

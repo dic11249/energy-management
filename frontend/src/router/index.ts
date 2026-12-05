@@ -51,6 +51,12 @@ const router = createRouter({
           meta: { title: '電表管理', adminOnly: true },
         },
         {
+          path: 'usage',
+          name: 'usage',
+          component: () => import('@/views/UsageView.vue'),
+          meta: { title: '用電統計', adminOnly: true },
+        },
+        {
           path: 'occupancies',
           name: 'occupancies',
           component: () => import('@/views/OccupanciesView.vue'),
