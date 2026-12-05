@@ -26,6 +26,7 @@ from app.services import (
     MeterService,
     OccupancyService,
     RoomService,
+    TenantService,
     UsageService,
     UserService,
 )
@@ -88,6 +89,11 @@ def get_usage_service(db: DbSession, meters: MeterRepo, rooms: RoomRepo,
     return UsageService(rooms, meters, occupancies, MeterReadingRepository(db), timezone=settings.timezone)
 
 
+def get_tenant_service(db: DbSession, occupancies: OccupancyRepo, rooms: RoomRepo) -> TenantService:
+    return TenantService(occupancies, rooms, MeterReadingRepository(db), timezone=settings.timezone,
+                         rate=settings.electricity_rate)
+
+
 def get_occupancy_service(db: DbSession, occupancies: OccupancyRepo, rooms: RoomRepo,
                           users: UserRepo) -> OccupancyService:
     return OccupancyService(db, occupancies, rooms, users)
@@ -99,6 +105,7 @@ RoomServiceDep = Annotated[RoomService, Depends(get_room_service)]
 MeterServiceDep = Annotated[MeterService, Depends(get_meter_service)]
 DashboardServiceDep = Annotated[DashboardService, Depends(get_dashboard_service)]
 UsageServiceDep = Annotated[UsageService, Depends(get_usage_service)]
+TenantServiceDep = Annotated[TenantService, Depends(get_tenant_service)]
 OccupancyServiceDep = Annotated[OccupancyService, Depends(get_occupancy_service)]
 
 # ---------- 登入使用者與權限 ----------

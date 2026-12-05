@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +22,8 @@ class Settings(BaseSettings):
 
     # 統計用的時區：「今日」「本月」與每小時、每日用電的切分點
     timezone: str = "Asia/Taipei"
+    # 電費單價（新台幣元／度），租客頁面的本月電費以此計算；目前統一費率，不分級距與夏月
+    electricity_rate: Decimal = Decimal("5")
 
     # 收集服務：在 API 行程中訂閱 MQTT，把電表讀值寫入資料庫
     # 同一個 client_id 只能有一條連線，多個 worker 時只能有一個行程開啟（其他設為 false）

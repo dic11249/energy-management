@@ -16,7 +16,7 @@ backend（FastAPI，非同步）                ◀──▶ PostgreSQL 17（em-
    └─ HTTP API                            ← 登入、房間、使用者、電表管理、遷入遷出
    │  HTTP API
    ▼
-frontend（Vue 3 + Element Plus）          ← 登入、首頁儀表板、房間、使用者、電表管理（含即時讀值）、遷入遷出、用電統計；開發時 /api 由 Vite 代理到 :8000
+frontend（Vue 3 + Element Plus）          ← 登入、首頁儀表板、房間、使用者、電表管理（含即時讀值）、遷入遷出、用電統計；租客專區（/portal）；開發時 /api 由 Vite 代理到 :8000
 ```
 
 ## Monorepo 結構
