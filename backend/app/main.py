@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import FastAPI, Request
 from pydantic import BaseModel
 
-from app.api.routes import auth, dashboard, meters, occupancies, rooms, users
+from app.api.routes import auth, dashboard, meters, occupancies, rooms, usage, users
 from app.collector.runner import Collector
 from app.config import settings
 from app.core.handlers import register_exception_handlers
@@ -42,6 +42,7 @@ app.include_router(users.router)
 app.include_router(meters.router)
 app.include_router(occupancies.router)
 app.include_router(dashboard.router)
+app.include_router(usage.router)
 
 
 class HealthOut(BaseModel):

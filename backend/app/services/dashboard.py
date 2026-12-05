@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from app.repositories import MeterReadingRepository, MeterRepository, RoomRepository
@@ -11,6 +10,7 @@ from app.schemas.dashboard import (
     MeterAlert,
     RoomUsage,
 )
+from app.services.energy import usage_between
 
 # 在線電表的讀值超過這麼久沒更新，就不算進目前功率，並列入需要注意（電表每 5 秒送一次）
 STALE_AFTER = timedelta(seconds=60)
@@ -47,13 +47,7 @@ class DashboardService:
 
         def usage(start: datetime, end: datetime, meter_ids=None) -> float:
             """區間 [start, end) 的用電（kWh），預設為全部電表加總。"""
-            total = Decimal(0)
-            for meter_id, at in energy.items():
-                if meter_ids is not None and meter_id not in meter_ids:
-                    continue
-                if start in at and end in at:
-                    total += max(Decimal(0), at[end] - at[start])
-            return float(total)
+            return float(usage_between(energy, start, end, meter_ids))
 
         def live_power(meter) -> float | None:
             reading = latest.get(meter.id)

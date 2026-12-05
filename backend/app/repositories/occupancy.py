@@ -5,7 +5,7 @@ from sqlalchemy import DateTime, func, literal, select
 from sqlalchemy.dialects.postgresql import TSTZRANGE
 from sqlalchemy.orm import selectinload
 
-from app.models import RoomOccupancy
+from app.models import Room, RoomOccupancy
 from app.repositories.base import BaseRepository
 
 _DETAIL_OPTIONS = (selectinload(RoomOccupancy.room), selectinload(RoomOccupancy.user))
@@ -71,3 +71,21 @@ class OccupancyRepository(BaseRepository[RoomOccupancy]):
             .limit(1)
         )
         return await self.db.scalar(stmt)
+
+    async def list_overlapping(self, since: datetime, until: datetime, *, room_ids: Sequence[int] | None = None,
+                               user_id: int | None = None) -> Sequence[RoomOccupancy]:
+        """與 [since, until) 有重疊的入住紀錄（含房間與房間目前的電表、租客），依遷入時間排序。"""
+        stmt = (
+            select(RoomOccupancy)
+            .options(selectinload(RoomOccupancy.room).selectinload(Room.meter), selectinload(RoomOccupancy.user))
+            .where(
+                RoomOccupancy.move_in_at < until,
+                RoomOccupancy.move_out_at.is_(None) | (RoomOccupancy.move_out_at > since),
+            )
+            .order_by(RoomOccupancy.move_in_at, RoomOccupancy.id)
+        )
+        if room_ids:
+            stmt = stmt.where(RoomOccupancy.room_id.in_(room_ids))
+        if user_id is not None:
+            stmt = stmt.where(RoomOccupancy.user_id == user_id)
+        return (await self.db.scalars(stmt)).all()
