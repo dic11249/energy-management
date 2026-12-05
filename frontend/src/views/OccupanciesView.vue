@@ -273,9 +273,11 @@ async function onMoveOut() {
       </el-table-column>
       <el-table-column label="操作" width="120" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="!row.move_out_at" link type="warning" :icon="Right" @click="openMoveOut(row)">
-            辦理遷出
-          </el-button>
+          <div class="row-actions">
+            <el-button v-if="!row.move_out_at" link type="warning" :icon="Right" @click="openMoveOut(row)">
+              辦理遷出
+            </el-button>
+          </div>
         </template>
       </el-table-column>
       <template #empty>

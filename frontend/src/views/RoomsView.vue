@@ -168,13 +168,15 @@ async function onDelete(room: Room) {
       <el-table-column label="最後更新" min-width="150">
         <template #default="{ row }">{{ dateTimeFmt.format(new Date(row.updated_at)) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="230" fixed="right">
+      <el-table-column label="操作" width="250" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" :icon="Tickets" @click="$router.push({ name: 'occupancies', query: { room_id: row.id } })">
-            入住紀錄
-          </el-button>
-          <el-button link type="primary" :icon="Edit" @click="openEdit(row)">編輯</el-button>
-          <el-button link type="danger" :icon="Delete" @click="onDelete(row)">刪除</el-button>
+          <div class="row-actions">
+            <el-button link type="primary" :icon="Tickets" @click="$router.push({ name: 'occupancies', query: { room_id: row.id } })">
+              入住紀錄
+            </el-button>
+            <el-button link type="primary" :icon="Edit" @click="openEdit(row)">編輯</el-button>
+            <el-button link type="danger" :icon="Delete" @click="onDelete(row)">刪除</el-button>
+          </div>
         </template>
       </el-table-column>
       <template #empty>

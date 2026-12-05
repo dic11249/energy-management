@@ -18,3 +18,16 @@ body {
   background-color: var(--el-bg-color-page);
   -webkit-font-smoothing: antialiased;
 }
+
+/* 表格「操作」欄：按鈕排成一列不換行，間距一致（取代 el-button 預設的 margin-left） */
+.row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.row-actions .el-button + .el-button {
+  margin-left: 0;
+}
