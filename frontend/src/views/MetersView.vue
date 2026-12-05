@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { Delete, Edit, Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { DataLine, Delete, Edit, Plus, Refresh, Search } from '@element-plus/icons-vue'
 
 import { errorMessage } from '@/api/http'
 import * as metersApi from '@/api/meters'
 import { METER_STATUS, type Meter, type MeterStatus } from '@/api/meters'
 import { listRooms, type Room } from '@/api/rooms'
+import MeterLiveDrawer from '@/components/MeterLiveDrawer.vue'
+import { relativeTime, useNow, usePolling } from '@/composables/usePolling'
 
 const meters = ref<Meter[]>([])
 const loading = ref(false)
@@ -17,14 +19,18 @@ const filters = reactive<{ q: string; status?: MeterStatus | ''; assigned?: 'yes
   assigned: '',
 })
 
+function fetchMeters() {
+  return metersApi.listMeters({
+    q: filters.q.trim() || undefined,
+    status: filters.status || undefined,
+    assigned: filters.assigned ? filters.assigned === 'yes' : undefined,
+  })
+}
+
 async function load() {
   loading.value = true
   try {
-    meters.value = await metersApi.listMeters({
-      q: filters.q.trim() || undefined,
-      status: filters.status || undefined,
-      assigned: filters.assigned ? filters.assigned === 'yes' : undefined,
-    })
+    meters.value = await fetchMeters()
   } catch (e) {
     ElMessage.error(errorMessage(e, '載入電表失敗'))
   } finally {
@@ -34,8 +40,43 @@ async function load() {
 
 onMounted(load)
 
+// ---------- 即時更新 ----------
+
+// 電表每 5 秒送一次讀值，列表跟著每 5 秒更新；不顯示 loading，失敗時下一輪再試
+const autoRefresh = ref(true)
+usePolling(
+  async () => {
+    if (loading.value) return
+    try {
+      meters.value = await fetchMeters()
+    } catch {
+      // 不跳錯誤訊息，避免每 5 秒彈一次
+    }
+  },
+  5000,
+  autoRefresh,
+)
+
+const now = useNow()
+// 讀值超過這麼久沒更新就標示為延遲
+const STALE_MS = 30_000
+const isStale = (m: Meter) =>
+  m.status === 'online' && (!m.latest_reading || now.value - new Date(m.latest_reading.ts).getTime() > STALE_MS)
+
 const dateTimeFmt = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'short', timeStyle: 'medium' })
 const formatTime = (value: string | null) => (value ? dateTimeFmt.format(new Date(value)) : '—')
+
+const totalPower = computed(() =>
+  meters.value.reduce((sum, m) => sum + (m.status === 'online' ? (m.latest_reading?.power ?? 0) : 0), 0),
+)
+
+// 即時資訊抽屜
+const liveVisible = ref(false)
+const liveMeter = ref<Meter | null>(null)
+function openLive(meter: Meter) {
+  liveMeter.value = meter
+  liveVisible.value = true
+}
 
 const onlineCount = computed(() => meters.value.filter((m) => m.status === 'online').length)
 const unassignedCount = computed(() => meters.value.filter((m) => !m.room).length)
@@ -155,7 +196,8 @@ async function onDelete(meter: Meter) {
         <div>
           <span class="title">電表管理</span>
           <span class="summary">
-            共 {{ meters.length }} 台，在線 {{ onlineCount }} 台，未分配 {{ unassignedCount }} 台
+            共 {{ meters.length }} 台，在線 {{ onlineCount }} 台，未分配 {{ unassignedCount }} 台，
+            在線總功率 {{ totalPower.toFixed(2) }} kW
           </span>
         </div>
         <div class="toolbar">
@@ -175,6 +217,7 @@ async function onDelete(meter: Meter) {
             <el-option label="已分配" value="yes" />
             <el-option label="未分配" value="no" />
           </el-select>
+          <el-switch v-model="autoRefresh" active-text="每 5 秒更新" class="auto-refresh" />
           <el-button :icon="Refresh" @click="load">重新整理</el-button>
           <el-button type="primary" :icon="Plus" @click="openCreate">新增電表</el-button>
         </div>
@@ -182,30 +225,63 @@ async function onDelete(meter: Meter) {
     </template>
 
     <el-table v-loading="loading" :data="meters" row-key="id" stripe>
-      <el-table-column label="序號" min-width="130" fixed>
+      <el-table-column label="序號" min-width="110" fixed>
         <template #default="{ row }"><span class="serial">{{ row.serial_no }}</span></template>
       </el-table-column>
-      <el-table-column label="名稱" min-width="120">
+      <el-table-column label="名稱" min-width="100">
         <template #default="{ row }">{{ row.name ?? '—' }}</template>
       </el-table-column>
-      <el-table-column label="房間" min-width="110">
+      <el-table-column label="房間" min-width="80">
         <template #default="{ row }">
           <span v-if="row.room">{{ row.room.name }}</span>
           <el-tag v-else type="info" effect="plain">未分配</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="狀態" width="90">
+      <el-table-column label="狀態" width="110">
         <template #default="{ row }">
-          <el-tag :type="METER_STATUS[row.status as MeterStatus].type" size="small">
-            {{ METER_STATUS[row.status as MeterStatus].label }}
-          </el-tag>
+          <div class="status-cell">
+            <el-tag :type="METER_STATUS[row.status as MeterStatus].type" size="small">
+              {{ METER_STATUS[row.status as MeterStatus].label }}
+            </el-tag>
+            <el-tooltip v-if="isStale(row)" content="超過 30 秒沒有收到新讀值" placement="top">
+              <el-tag type="warning" size="small" effect="plain">延遲</el-tag>
+            </el-tooltip>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column label="最後訊息時間" min-width="170">
-        <template #default="{ row }">{{ formatTime(row.last_seen_at) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="150" fixed="right">
+      <el-table-column label="功率 (kW)" width="100" align="right">
         <template #default="{ row }">
+          <span class="num strong">{{ row.latest_reading ? row.latest_reading.power.toFixed(2) : '—' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="電壓 / 電流" width="140" align="right">
+        <template #default="{ row }">
+          <span v-if="row.latest_reading" class="num">
+            {{ row.latest_reading.voltage.toFixed(1) }} V / {{ row.latest_reading.current.toFixed(2) }} A
+          </span>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="累積度數 (kWh)" width="130" align="right">
+        <template #default="{ row }">
+          <span class="num">{{
+            row.latest_reading
+              ? row.latest_reading.energy_total.toLocaleString('zh-TW', { minimumFractionDigits: 3 })
+              : '—'
+          }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="最後訊息" min-width="90">
+        <template #default="{ row }">
+          <el-tooltip v-if="row.last_seen_at" :content="formatTime(row.last_seen_at)" placement="top">
+            <span>{{ relativeTime(row.last_seen_at, now) }}</span>
+          </el-tooltip>
+          <span v-else>—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" width="210" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="primary" :icon="DataLine" @click="openLive(row)">即時</el-button>
           <el-button link type="primary" :icon="Edit" @click="openEdit(row)">編輯</el-button>
           <el-button link type="danger" :icon="Delete" @click="onDelete(row)">刪除</el-button>
         </template>
@@ -258,6 +334,8 @@ async function onDelete(meter: Meter) {
       <el-button type="primary" :loading="saving" @click="onSave">儲存</el-button>
     </template>
   </el-dialog>
+
+  <MeterLiveDrawer v-model="liveVisible" :meter="liveMeter" />
 </template>
 
 <style scoped>
@@ -300,6 +378,23 @@ async function onDelete(meter: Meter) {
 
 .serial {
   font-family: ui-monospace, Consolas, monospace;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.status-cell {
+  display: flex;
+  gap: 4px;
+}
+
+.auto-refresh {
+  margin-right: 4px;
 }
 
 .hint {
