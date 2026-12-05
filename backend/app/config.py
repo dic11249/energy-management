@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
 
+    # 統計用的時區：「今日」「本月」與每小時、每日用電的切分點
+    timezone: str = "Asia/Taipei"
+
     # 收集服務：在 API 行程中訂閱 MQTT，把電表讀值寫入資料庫
     # 同一個 client_id 只能有一條連線，多個 worker 時只能有一個行程開啟（其他設為 false）
     collector_enabled: bool = True

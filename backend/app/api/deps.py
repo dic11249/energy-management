@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 
+from app.config import settings
 from app.core.exceptions import ForbiddenError
 from app.db import DbSession
 from app.models import User
@@ -19,7 +20,7 @@ from app.repositories import (
     RoomRepository,
     UserRepository,
 )
-from app.services import AuthService, MeterService, OccupancyService, RoomService, UserService
+from app.services import AuthService, DashboardService, MeterService, OccupancyService, RoomService, UserService
 
 # ---------- repository ----------
 
@@ -70,6 +71,10 @@ def get_meter_service(db: DbSession, meters: MeterRepo, rooms: RoomRepo) -> Mete
     return MeterService(db, meters, rooms, MeterReadingRepository(db))
 
 
+def get_dashboard_service(db: DbSession, meters: MeterRepo, rooms: RoomRepo) -> DashboardService:
+    return DashboardService(rooms, meters, MeterReadingRepository(db), timezone=settings.timezone)
+
+
 def get_occupancy_service(db: DbSession, occupancies: OccupancyRepo, rooms: RoomRepo,
                           users: UserRepo) -> OccupancyService:
     return OccupancyService(db, occupancies, rooms, users)
@@ -79,6 +84,7 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 UserServiceDep = Annotated[UserService, Depends(get_user_service)]
 RoomServiceDep = Annotated[RoomService, Depends(get_room_service)]
 MeterServiceDep = Annotated[MeterService, Depends(get_meter_service)]
+DashboardServiceDep = Annotated[DashboardService, Depends(get_dashboard_service)]
 OccupancyServiceDep = Annotated[OccupancyService, Depends(get_occupancy_service)]
 
 # ---------- 登入使用者與權限 ----------

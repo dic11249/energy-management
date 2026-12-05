@@ -1,10 +1,11 @@
 from collections.abc import Collection, Sequence
 from datetime import datetime
+from decimal import Decimal
 from itertools import batched
 from typing import Any
 
-from sqlalchemy import select, true
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import bindparam, select, text, true
+from sqlalchemy.dialects.postgresql import ARRAY, TIMESTAMP, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -60,3 +61,27 @@ class MeterReadingRepository:
             .order_by(MeterReading.ts.desc()).limit(limit)
         )
         return list(reversed((await self.db.scalars(stmt)).all()))
+
+    async def energy_at(self, times: Collection[datetime]) -> dict[int, dict[datetime, Decimal]]:
+        """每台電表在各時間點的累積度數：{meter_id: {時間點: kWh}}，用來計算區間用電。
+
+        某時間點的度數 = 該時間點（含）之前最後一筆讀值；如果電表在該時間點之後才有讀值，
+        改用最早的一筆，這樣電表中途才開始回報時，第一段區間也算得到用電。
+        沒有任何讀值的電表不會出現在結果中。每個 (電表, 時間點) 只走主鍵索引讀一列。
+        """
+        if not times:
+            return {}
+        stmt = text("""
+            SELECT m.id AS meter_id, b.t AS at, COALESCE(
+                (SELECT r.energy_total FROM meter_readings r
+                  WHERE r.meter_id = m.id AND r.ts <= b.t ORDER BY r.ts DESC LIMIT 1),
+                (SELECT r.energy_total FROM meter_readings r
+                  WHERE r.meter_id = m.id AND r.ts > b.t ORDER BY r.ts LIMIT 1)
+            ) AS energy
+            FROM meters m CROSS JOIN unnest(:times) AS b(t)
+        """).bindparams(bindparam("times", type_=ARRAY(TIMESTAMP(timezone=True))))
+        result: dict[int, dict[datetime, Decimal]] = {}
+        for meter_id, at, energy in await self.db.execute(stmt, {"times": sorted(set(times))}):
+            if energy is not None:
+                result.setdefault(meter_id, {})[at] = energy
+        return result
