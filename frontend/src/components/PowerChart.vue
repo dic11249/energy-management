@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import type { MeterReading } from '@/api/meters'
+import { niceTicks } from '@/components/chartScale'
 
 /**
  * 功率折線圖（單一數列，SVG）：x 軸為時間、y 軸為 kW，滑鼠移上去顯示該時間點的功率。
@@ -35,15 +36,8 @@ const plotH = computed(() => props.height - PAD.top - PAD.bottom)
 
 const points = computed(() => props.readings.map((r) => ({ t: new Date(r.ts).getTime(), v: r.power, r })))
 
-// y 軸上限取「好讀」的數字：0.5、1、2、2.5、5 × 10^n
-function niceMax(v: number): number {
-  if (v <= 0) return 1
-  const exp = 10 ** Math.floor(Math.log10(v))
-  const step = [1, 2, 2.5, 5, 10].find((s) => s * exp >= v)!
-  return step * exp
-}
-const yMax = computed(() => niceMax(Math.max(0, ...points.value.map((p) => p.v)) * 1.1))
-const yTicks = computed(() => [0, 0.25, 0.5, 0.75, 1].map((f) => f * yMax.value))
+const yTicks = computed(() => niceTicks(Math.max(0, ...points.value.map((p) => p.v)) * 1.1))
+const yMax = computed(() => yTicks.value.at(-1)!)
 
 const x = (t: number) => PAD.left + ((t - props.since) / (props.until - props.since)) * plotW.value
 const y = (v: number) => PAD.top + plotH.value - (v / yMax.value) * plotH.value
@@ -121,7 +115,7 @@ const tooltipStyle = computed(() => {
       <g class="grid">
         <g v-for="v in yTicks" :key="v">
           <line :x1="PAD.left" :x2="width - PAD.right" :y1="y(v)" :y2="y(v)" />
-          <text :x="PAD.left - 6" :y="y(v)" text-anchor="end" dominant-baseline="middle">{{ +v.toFixed(2) }}</text>
+          <text :x="PAD.left - 6" :y="y(v)" text-anchor="end" dominant-baseline="middle">{{ v }}</text>
         </g>
         <text v-for="t in xTicks" :key="t" :x="x(t)" :y="height - 8" text-anchor="middle">
           {{ timeFmt.format(t) }}
