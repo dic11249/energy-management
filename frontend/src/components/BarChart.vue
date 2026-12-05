@@ -6,11 +6,13 @@ import { niceTicks } from '@/components/chartScale'
 /**
  * 長條圖（單一數列，SVG）：每根長條一個區間，滑鼠移上去顯示該區間的數值。
  * highlightLast：最後一根是尚未結束的區間（例如目前這個小時），用較淡的顏色表示。
+ * partialIndex：指定哪一根是尚未結束的區間（後面還有尚未到的區間時使用，優先於 highlightLast）。
  */
 export interface Bar {
   label: string // x 軸標籤
   title: string // 提示框標題，例如完整日期或時段
   value: number
+  pending?: boolean // 尚未到的區間：不畫長條，提示框顯示「尚未到」
 }
 
 const props = withDefaults(
@@ -21,11 +23,14 @@ const props = withDefaults(
     height?: number
     highlightLast?: boolean
     labelEvery?: number // 每幾根長條顯示一個 x 軸標籤
+    partialIndex?: number
   }>(),
   { digits: 2, height: 220, highlightLast: false, labelEvery: 1 },
 )
 
 const PAD = { top: 12, right: 8, bottom: 26, left: 44 }
+
+const partial = computed(() => props.partialIndex ?? (props.highlightLast ? props.bars.length - 1 : -1))
 const GAP = 2 // 長條之間的間距
 
 const root = ref<HTMLDivElement>()
@@ -107,7 +112,7 @@ const tooltipStyle = computed(() => {
         :key="i"
         :d="barPath(i, b.value)"
         class="bar"
-        :class="{ partial: highlightLast && i === bars.length - 1 }"
+        :class="{ partial: i === partial }"
       />
       <g class="grid">
         <template v-for="(b, i) in bars" :key="i">
@@ -119,9 +124,10 @@ const tooltipStyle = computed(() => {
     </svg>
     <div v-if="hovered" class="tooltip" :style="tooltipStyle">
       <div class="tooltip-title">{{ hovered.title }}</div>
-      <div>
+      <div v-if="hovered.pending" class="tooltip-title">尚未到</div>
+      <div v-else>
         <b>{{ hovered.value.toFixed(digits) }}</b> {{ unit }}
-        <span v-if="highlightLast && hoverIndex === bars.length - 1" class="tooltip-title">（進行中）</span>
+        <span v-if="hoverIndex === partial" class="tooltip-title">（進行中）</span>
       </div>
     </div>
   </div>

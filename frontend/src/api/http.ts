@@ -34,8 +34,10 @@ http.interceptors.response.use(
       // 透過 store 清除，guard 才不會以為還在登入狀態
       useAuthStore().logout()
       const current = router.currentRoute.value
-      if (current.name !== 'login') {
-        router.replace({ name: 'login', query: { redirect: current.fullPath } })
+      // 租客專區導回租客登入頁，後臺導回後臺登入頁
+      const loginName = current.meta.portal ? 'portal-login' : 'login'
+      if (current.name !== loginName) {
+        router.replace({ name: loginName, query: { redirect: current.fullPath } })
       }
     }
     return Promise.reject(error)

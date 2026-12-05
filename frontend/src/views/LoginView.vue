@@ -32,7 +32,7 @@ async function onSubmit() {
   try {
     await auth.login(form.email.trim(), form.password)
     ElMessage.success(`歡迎回來，${auth.user?.name ?? ''}`)
-    // 只接受站內路徑，避免被導到外部網址
+    // 只接受站內路徑，避免被導到外部網址；租客帳號由路由守衛導到租客專區
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
     router.replace(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : { name: 'home' })
   } catch (e) {
@@ -86,6 +86,9 @@ async function onSubmit() {
           登入
         </el-button>
       </el-form>
+      <div class="switch-link">
+        租客請由 <router-link :to="{ name: 'portal-login' }">租客專區</router-link> 登入
+      </div>
     </el-card>
   </div>
 </template>
@@ -141,5 +144,17 @@ async function onSubmit() {
 .submit {
   width: 100%;
   margin-top: 8px;
+}
+
+.switch-link {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+.switch-link a {
+  color: var(--el-color-primary);
+  text-decoration: none;
 }
 </style>
