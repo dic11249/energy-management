@@ -1,6 +1,6 @@
 # 系統架構
 
-最後更新：2026-11-29
+最後更新：2026-12-05
 
 ## 資料流
 
@@ -9,15 +9,11 @@ emulator（10 台模擬電表）
    │  MQTT publish，每 5 秒
    ▼
 Mosquitto（em-mqtt, :1883）
-   │  subscribe energy/meters/#        ← 尚未實作
+   │  subscribe energy/meters/+/telemetry、+/status（QoS 1，persistent session）
    ▼
-收集服務（collector）                    ← 尚未實作，位置待定（見 roadmap）
-   │  寫入
-   ▼
-PostgreSQL 17（em-postgres, :5432）
-   │  查詢
-   ▼
-backend（FastAPI，非同步）                ← 登入、房間、使用者、電表管理、遷入遷出
+backend（FastAPI，非同步）                ◀──▶ PostgreSQL 17（em-postgres, :5432）
+   ├─ 收集服務（app/collector/）           ← lifespan 背景工作：寫入 meter_readings、更新電表狀態
+   └─ HTTP API                            ← 登入、房間、使用者、電表管理、遷入遷出
    │  HTTP API
    ▼
 frontend（Vue 3 + Element Plus）          ← 登入、首頁、房間、使用者、電表管理；開發時 /api 由 Vite 代理到 :8000
@@ -36,6 +32,7 @@ energy-management/
     │   ├── config.py      # 設定（資料庫、JWT）
     │   ├── db.py          # 非同步 engine、session、get_db 依賴注入
     │   ├── cli.py         # 管理指令（建立使用者）
+    │   ├── collector/     # 收集服務：MQTT 訊息解析、paho 與 asyncio 的橋接、批次寫入
     │   ├── api/           # 路由（routes/）與依賴注入（deps.py：組裝 repository／service、登入使用者、admin 檢查）
     │   ├── services/      # 業務規則與交易邊界（commit）
     │   ├── repositories/  # 資料存取（查詢、新增），不含業務規則
@@ -84,6 +81,33 @@ async def login(auth: AuthServiceDep, form: ...):
 5. 測試：service 可用假的 repository 做單元測試（見 `tests/test_services.py`）；整合測試用 `tests/conftest.py` 的 `client`
 
 `BaseRepository` 只提供 `get`、`add` 兩個共用方法；其他查詢請寫成有業務意義的方法名稱（例如 `get_by_email`），不要做過度通用的查詢介面。
+
+## 收集服務（MQTT → PostgreSQL）
+
+在 backend 的 lifespan 中以 asyncio 背景工作執行，啟動 `fastapi dev`／`fastapi run` 時就會一起啟動。
+
+| 檔案 | 內容 |
+|---|---|
+| `app/collector/messages.py` | 解析 topic 與 payload；格式錯誤（壞 JSON、缺欄位、`ts` 沒有時區、topic 與 payload 序號不一致）記 log 後丟棄 |
+| `app/collector/mqtt.py` | paho-mqtt 在背景執行緒連線與重連，收到的訊息用 `call_soon_threadsafe` 交給 asyncio |
+| `app/collector/runner.py` | `Collector`：分批、寫入、失敗重試、寫入成功後 ack、關閉流程 |
+| `app/services/collector.py` | `CollectorService.save_batch()`：對應電表、去重、寫入讀值、更新狀態，一批一個交易 |
+
+流程：
+
+1. 訂閱 `energy/meters/+/telemetry` 與 `energy/meters/+/status`（QoS 1）。
+2. 收到第一則訊息後，再收集到 500 則、閒置 0.05 秒或滿 1 秒為止，整批寫入（`COLLECTOR_BATCH_SIZE`、`COLLECTOR_FLUSH_INTERVAL`）。
+3. 用序號查 `meters`，**未登記的電表不寫入**，每個序號 10 分鐘最多記一次 warning；在後臺新增電表後，下一批就會開始寫入。
+4. 讀值 `INSERT ... ON CONFLICT (meter_id, ts) DO NOTHING`；更新 `last_seen_at`（只往後更新，不改 `updated_at`）與 `status`（狀態有變才更新）。
+5. commit 成功後才 ack。資料庫暫時無法連線時以 1 → 30 秒的間隔重試同一批；資料庫拒絕的資料（例如數值超出範圍）改逐筆寫入並丟棄有問題的那筆。
+
+**不漏資料**：固定的 `client_id`（`em-collector`）+ `clean_session=False`，backend 停機或重新載入期間 broker 會保留訊息，重新連線後補送；尚未 ack 的訊息也會重送，由主鍵去重。broker 最多替離線的 session 保留 200000 則（`mosquitto/config/mosquitto.conf` 的 `max_queued_messages`，10 台電表約一天）。
+
+**為什麼用 paho-mqtt 而不是 aiomqtt**：aiomqtt 需要 event loop 的 `add_reader`，Windows 預設的 ProactorEventLoop 不支援。
+
+**限制：只能有一個行程執行收集服務**。同一個 `client_id` 同時連線時 broker 會踢掉舊連線，兩個行程會互相踢來踢去。用多個 worker（`fastapi run --workers N`）或多台機器部署時，只讓一個行程設定 `COLLECTOR_ENABLED=true`，其他設為 false；或改成獨立的 collector 行程。
+
+`/health` 的 `collector` 欄位顯示與 broker 的連線狀態：`connected`、`disconnected`、`disabled`（這個行程沒有開啟收集服務）。
 
 ## 基礎服務
 

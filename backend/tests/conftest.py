@@ -7,17 +7,21 @@
 測試、資料庫連線與 API 呼叫必須在同一個 event loop，所以用 httpx.AsyncClient 而不是 TestClient。
 """
 
+import os
 from collections.abc import AsyncIterator
 
-import pytest
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy.exc import OperationalError
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.pool import NullPool
+# 測試不連 MQTT broker：在匯入 app 之前關掉收集服務（lifespan 不會啟動它）
+os.environ.setdefault("COLLECTOR_ENABLED", "false")
 
-from app.config import settings
-from app.db import get_db
-from app.main import app
+import pytest  # noqa: E402
+from httpx import ASGITransport, AsyncClient  # noqa: E402
+from sqlalchemy.exc import OperationalError  # noqa: E402
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine  # noqa: E402
+from sqlalchemy.pool import NullPool  # noqa: E402
+
+from app.config import settings  # noqa: E402
+from app.db import get_db  # noqa: E402
+from app.main import app  # noqa: E402
 
 
 @pytest.fixture

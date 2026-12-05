@@ -8,8 +8,9 @@
 """
 
 from app.repositories.meter import MeterRepository
+from app.repositories.meter_reading import MeterReadingRepository
 from app.repositories.occupancy import OccupancyRepository
 from app.repositories.room import RoomRepository
 from app.repositories.user import UserRepository
 
-__all__ = ["MeterRepository", "OccupancyRepository", "RoomRepository", "UserRepository"]
+__all__ = ["MeterReadingRepository", "MeterRepository", "OccupancyRepository", "RoomRepository", "UserRepository"]

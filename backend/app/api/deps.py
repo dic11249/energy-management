@@ -12,7 +12,13 @@ from fastapi.security import OAuth2PasswordBearer
 from app.core.exceptions import ForbiddenError
 from app.db import DbSession
 from app.models import User
-from app.repositories import MeterRepository, OccupancyRepository, RoomRepository, UserRepository
+from app.repositories import (
+    MeterReadingRepository,
+    MeterRepository,
+    OccupancyRepository,
+    RoomRepository,
+    UserRepository,
+)
 from app.services import AuthService, MeterService, OccupancyService, RoomService, UserService
 
 # ---------- repository ----------
@@ -61,7 +67,7 @@ def get_room_service(db: DbSession, rooms: RoomRepo) -> RoomService:
 
 
 def get_meter_service(db: DbSession, meters: MeterRepo, rooms: RoomRepo) -> MeterService:
-    return MeterService(db, meters, rooms)
+    return MeterService(db, meters, rooms, MeterReadingRepository(db))
 
 
 def get_occupancy_service(db: DbSession, occupancies: OccupancyRepo, rooms: RoomRepo,

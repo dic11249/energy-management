@@ -2,7 +2,7 @@
 
 出租住宅的用電管理系統：每間房間裝一個智慧電表，電表把讀值透過 MQTT 送出，系統收集後存進資料庫，管理者在後臺管理房間、租客、電表與遷入遷出，之後可依租客入住期間計算用電。
 
-最後更新：2026-11-29
+最後更新：2026-12-05
 
 ## 架構
 
@@ -11,12 +11,10 @@ emulator（模擬 10 台電表）
    │  MQTT，每 5 秒一筆讀值
    ▼
 Mosquitto（:1883）
-   │  訂閱 energy/meters/#            ← 收集服務尚未實作
+   │  訂閱 energy/meters/+/telemetry、+/status
    ▼
-PostgreSQL 17（:5432）
-   │
-   ▼
-backend：FastAPI（:8000）
+backend：FastAPI（:8000）◀──▶ PostgreSQL 17（:5432）
+   │  收集服務隨 backend 啟動，把讀值寫入資料庫
    │  HTTP API（/api 由 Vite 代理）
    ▼
 frontend：Vue 3 + Element Plus 後臺（:5173）
@@ -25,7 +23,7 @@ frontend：Vue 3 + Element Plus 後臺（:5173）
 | 目錄 | 內容 | 技術 |
 |---|---|---|
 | [`emulator/`](emulator/) | 智慧電表模擬器，模擬住戶用電並發送到 MQTT | Python、uv、paho-mqtt |
-| [`backend/`](backend/) | API：登入、房間、使用者、電表、遷入遷出 | Python、uv、FastAPI、SQLAlchemy（asyncpg）、Alembic |
+| [`backend/`](backend/) | API：登入、房間、使用者、電表、遷入遷出；收集服務（MQTT → PostgreSQL） | Python、uv、FastAPI、SQLAlchemy（asyncpg）、Alembic、paho-mqtt |
 | [`frontend/`](frontend/) | 管理者後臺 | Vue 3、TypeScript、Element Plus、Pinia、Vite |
 | [`mosquitto/`](mosquitto/) | MQTT broker 設定 | Mosquitto 2 |
 | [`docker-compose.yml`](docker-compose.yml) | PostgreSQL 與 Mosquitto | Docker Compose |
@@ -39,8 +37,9 @@ frontend：Vue 3 + Element Plus 後臺（:5173）
 - [x] 房間、使用者、電表管理，電表分配到房間
 - [x] 房客遷入、遷出與補登歷史紀錄
 - [x] 管理者後臺：上述功能的頁面
-- [ ] 收集服務：MQTT → PostgreSQL
-- [ ] 電表即時讀值、歷史資料與區間用電統計
+- [x] 收集服務：MQTT → PostgreSQL（隨 backend 啟動）
+- [x] 電表即時讀值與歷史資料：電表管理頁每 5 秒更新，可查看單一電表的功率曲線
+- [ ] 區間用電統計（每小時、每日、每月、每位租客入住期間）
 - [ ] 租客（member）查看自己房間的用電
 
 完整待辦與尚未決定的問題見 [backend/docs/roadmap.md](backend/docs/roadmap.md)。
@@ -77,6 +76,8 @@ cd backend; uv run fastapi dev app/main.py
 
 API 文件：http://localhost:8000/docs
 
+收集服務會隨 backend 一起啟動，訂閱 MQTT 並把讀值寫入資料庫；http://localhost:8000/health 的 `collector` 顯示與 broker 的連線狀態。只有在後臺登記過序號的電表才會寫入。
+
 ### 4. 啟動 frontend
 
 ```powershell
@@ -103,7 +104,7 @@ cd emulator; uv run emulator
 docker exec em-mqtt mosquitto_sub -t "energy/meters/#" -v
 ```
 
-模擬器的電表序號是 `MTR-0001` ~ `MTR-0010`；在後臺「電表管理」用相同序號建立電表，收集服務上線後才對得上。
+模擬器的電表序號是 `MTR-0001` ~ `MTR-0010`；在後臺「電表管理」用相同序號建立電表後，收集服務才會寫入該電表的讀值。
 
 ## 測試
 

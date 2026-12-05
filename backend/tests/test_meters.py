@@ -1,7 +1,7 @@
 """電表管理 API 的整合測試（需要 PostgreSQL；每個測試結束時回滾）。"""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -227,3 +227,64 @@ async def test_delete_meter_with_readings(admin_client, db):
 
 async def test_delete_not_found(admin_client):
     assert (await admin_client.delete("/meters/999999999")).status_code == 404
+
+
+# ---------- 即時讀值與歷史讀值 ----------
+
+def _reading(meter_id: int, ts: datetime, power: float = 1.5, energy: str = "100.000") -> MeterReading:
+    return MeterReading(meter_id=meter_id, ts=ts, voltage=220.5, current=7.1, power=power,
+                        power_factor=0.95, frequency=60.0, energy_total=Decimal(energy))
+
+
+async def test_list_and_get_include_latest_reading(admin_client, db):
+    with_readings = (await _create(admin_client, _serial("0001"))).json()["data"]
+    without = (await _create(admin_client, _serial("0002"))).json()["data"]
+    t0 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+    db.add_all([_reading(with_readings["id"], t0, power=1.0, energy="100.000"),
+                _reading(with_readings["id"], t0 + timedelta(seconds=5), power=2.25, energy="100.003")])
+    await db.flush()
+
+    res = await admin_client.get("/meters", params={"q": f"T{UID}"})
+    latest = {m["serial_no"]: m["latest_reading"] for m in res.json()["data"]}
+    assert latest[_serial("0002")] is None
+    assert latest[_serial("0001")]["power"] == 2.25
+    assert latest[_serial("0001")]["energy_total"] == 100.003
+    assert datetime.fromisoformat(latest[_serial("0001")]["ts"]) == t0 + timedelta(seconds=5)
+
+    one = (await admin_client.get(f"/meters/{with_readings['id']}")).json()["data"]
+    assert one["latest_reading"]["power"] == 2.25
+    assert (await admin_client.get(f"/meters/{without['id']}")).json()["data"]["latest_reading"] is None
+
+
+async def test_list_readings(admin_client, db):
+    meter = (await _create(admin_client, _serial("0001"))).json()["data"]
+    t0 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+    db.add_all([_reading(meter["id"], t0 + timedelta(seconds=5 * i), power=float(i)) for i in range(5)])
+    await db.flush()
+    url = f"/meters/{meter['id']}/readings"
+
+    def powers(res) -> list[float]:
+        return [r["power"] for r in res.json()["data"]]
+
+    # [since, until)，由舊到新
+    params = {"since": t0.isoformat(), "until": (t0 + timedelta(seconds=20)).isoformat()}
+    assert powers(await admin_client.get(url, params=params)) == [0.0, 1.0, 2.0, 3.0]
+    # 超過 limit 時保留最新的
+    assert powers(await admin_client.get(url, params=params | {"limit": 2})) == [2.0, 3.0]
+    # 預設最近 30 分鐘：測試資料在過去，查不到
+    assert (await admin_client.get(url)).json()["data"] == []
+
+
+@pytest.mark.parametrize(("params", "status"), [
+    ({"since": "2026-12-01T10:00:00+00:00", "until": "2026-12-01T10:00:00+00:00"}, 400),
+    ({"since": "2026-11-01T00:00:00+00:00", "until": "2026-12-01T00:00:00+00:00"}, 400),  # 超過 7 天
+    ({"since": "2026-12-01T10:00:00"}, 422),  # 沒有時區
+    ({"limit": 0}, 422),
+])
+async def test_list_readings_invalid(admin_client, params, status):
+    meter = (await _create(admin_client, _serial("0001"))).json()["data"]
+    assert (await admin_client.get(f"/meters/{meter['id']}/readings", params=params)).status_code == status
+
+
+async def test_list_readings_meter_not_found(admin_client):
+    assert (await admin_client.get("/meters/999999999/readings")).status_code == 404

@@ -95,7 +95,7 @@ def test_success_envelope(client):
 
 def test_health_endpoint_uses_envelope():
     body = TestClient(main_app).get("/health").json()
-    assert body["success"] is True and body["data"] == {"status": "ok"}
+    assert body["success"] is True and body["data"] == {"status": "ok", "collector": "disabled"}
 
 
 @pytest.mark.parametrize(

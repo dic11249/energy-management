@@ -132,10 +132,11 @@ erDiagram
 - 不另設流水號 id：資料量大（10 台 × 每 5 秒 ≈ 每天 17 萬筆、每年約 6,300 萬筆），複合主鍵比較省空間。
 - 量測值用 `real`（4 bytes）精度已足夠；`energy_total` 要相減算用電，所以用 `numeric` 保持精確。
 
-收集服務寫入時：
+收集服務寫入時（實作見 `app/services/collector.py`，流程見 [architecture.md](architecture.md#收集服務mqtt--postgresql)）：
 
 - 用 payload 的 `meter_id` 對應 `meters.serial_no` 找到電表；未登記的電表讀值不寫入，只記 log。
-- 同時更新 `meters.last_seen_at`。
+- 同時更新 `meters.last_seen_at`：只往後更新，且不更新 `updated_at`（每 5 秒一次，不算資料異動）。
+- status topic 更新 `meters.status`，狀態有改變時才寫入（並更新 `updated_at`）。
 
 ## 關聯與刪除行為
 

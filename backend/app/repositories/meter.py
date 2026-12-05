@@ -1,6 +1,7 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
+from datetime import datetime
 
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.orm import selectinload
 
 from app.models import Meter, MeterReading, Room
@@ -56,3 +57,32 @@ class MeterRepository(BaseRepository[Meter]):
         """刪除電表並 flush，不 commit；用 DELETE 陳述式避免 ORM 延遲載入 relationship。"""
         await self.db.execute(delete(Meter).where(Meter.id == meter_id))
         await self.db.flush()
+
+    # ---------- 收集服務用 ----------
+
+    async def get_ids_by_serials(self, serials: Collection[str]) -> dict[str, int]:
+        """序號 → 電表 id；未登記的序號不會出現在結果中。"""
+        if not serials:
+            return {}
+        rows = await self.db.execute(select(Meter.serial_no, Meter.id).where(Meter.serial_no.in_(serials)))
+        return {serial: id_ for serial, id_ in rows}
+
+    async def touch_last_seen(self, seen: Mapping[int, datetime]) -> None:
+        """更新最後收到訊息的時間，只往後更新（訊息延遲或重送時不會把時間改回去）。
+
+        每 5 秒都會更新，不算是資料異動，所以 updated_at 維持原值。
+        """
+        for meter_id, seen_at in seen.items():
+            await self.db.execute(
+                update(Meter).where(Meter.id == meter_id)
+                .values(last_seen_at=func.greatest(func.coalesce(Meter.last_seen_at, seen_at), seen_at),
+                        updated_at=Meter.updated_at)
+            )
+
+    async def set_statuses(self, statuses: Mapping[int, str]) -> None:
+        """更新上下線狀態；狀態沒有改變的不寫入，updated_at 只在狀態真的改變時更新。"""
+        for meter_id, status in statuses.items():
+            await self.db.execute(
+                update(Meter).where(Meter.id == meter_id, Meter.status != status)
+                .values(status=status)
+            )
